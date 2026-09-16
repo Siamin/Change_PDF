@@ -1,31 +1,6 @@
 #python3
 # -*- coding: utf-8 -*-
 
-"""
-============================================================
-PDF EDITOR  -  MAIN CLASS
-============================================================
-
-Install:
-    pip install pymupdf opencv-python numpy
-
-Run:
-    python pdf_editor.py
-
-Directory layout:
-    pdf_editor.py
-    include/
-        __init__.py
-        constants.py
-        bbox_utils.py
-        input_utils.py
-        page_manager.py
-        text_manager.py
-        detection_engine.py
-        reconstruction_engine.py
-        image_manager.py
-"""
-
 import os
 import sys
 import shutil
@@ -33,7 +8,6 @@ from pathlib import Path
 
 import fitz
 
-# --- import from include package ---
 from include import (
     InputUtils,
     PDFPageManager,
@@ -43,21 +17,9 @@ from include import (
 from include.constants import OUTPUT_SUFFIX, CREATE_DEBUG_IMAGES
 
 
-# ============================================================
-# MAIN CLASS
-# ============================================================
-
 class PDFEditor:
-    """
-    Main orchestrator.
 
-    Uses:
-        PDFPageManager   -> delete pages
-        PDFTextManager   -> delete / replace text
-        PDFImageManager  -> detect / delete / replace images and logos
-    """
-
-    def __init__(self, pdf_path: str):
+    def __init__(self, pdf_path):
         self.pdf_path = pdf_path
         self.pdf_path_obj = Path(pdf_path)
 
@@ -80,7 +42,6 @@ class PDFEditor:
 
         self.original_page_count = len(self.doc)
 
-    # ---------- debug ----------
     def _reset_debug_dir(self):
         try:
             if os.path.isdir(self.debug_dir):
@@ -91,7 +52,13 @@ class PDFEditor:
             print(f"Debug dir error: {exc}")
             return False
 
-    # ---------- run ----------
+    def _cleanup_debug_dir(self):
+        try:
+            if os.path.isdir(self.debug_dir):
+                shutil.rmtree(self.debug_dir)
+        except Exception:
+            pass
+
     def run(self):
         print()
         print("=" * 70)
@@ -99,25 +66,32 @@ class PDFEditor:
         print("=" * 70)
         print(f"Pages: {self.original_page_count}")
 
-        # 1) Pages
+        # 1) Page deletion
         page_manager = PDFPageManager(self.doc)
         deleted_pages_count = page_manager.interactively_delete()
 
-        # 2) Text
+        # 2) Text operations
         text_manager = PDFTextManager(self.doc)
         text_report = text_manager.interactively_process()
 
-        # 3) Images / logos
-        image_manager = PDFImageManager(self.doc)
+        # 3) Image / logo operations
         if CREATE_DEBUG_IMAGES:
             self._reset_debug_dir()
+
+        image_manager = PDFImageManager(self.doc)
         image_report = image_manager.interactively_process(self.debug_dir)
 
-        # 4) Capture final page count BEFORE saving/closing
+        # If image_manager produced a new document, use it
+        if hasattr(image_manager, "new_doc"):
+            self.doc = image_manager.new_doc
+
         final_page_count = len(self.doc)
 
-        # 5) Save
+        # 4) Save
         self._save()
+
+        # 5) Delete debug folder
+        self._cleanup_debug_dir()
 
         # 6) Report
         self._print_report(
@@ -149,7 +123,6 @@ class PDFEditor:
                 pass
             sys.exit(1)
 
-        # Close after successful save
         try:
             self.doc.close()
         except Exception:
@@ -185,27 +158,17 @@ class PDFEditor:
         print(f"  Pages with match:  {image_report.get('pages_with_matches', 0)}")
         print(f"  Confirmed matches: {image_report.get('matches', 0)}")
         print(f"  Removed:           {image_report.get('removed', 0)}")
-        print(f"  Reconstructed:     {image_report.get('background_reconstructed', 0)}")
-        print(f"  Vector regions:    {image_report.get('vector_regions_reconstructed', 0)}")
-        print(f"  Replaced:          {image_report.get('replaced', 0)}")
-        print(f"  Image objects deleted: {image_report.get('underlying_images_deleted', 0)}")
-        print(f"  Debug images:      {image_report.get('debug_images', 0)}")
+        print(f"  Reconstructed:     {image_report.get('reconstructed', 0)}")
 
         print()
         print("OUTPUT")
         print(f"  {self.output_path}")
-        if CREATE_DEBUG_IMAGES and os.path.isdir(self.debug_dir):
-            print(f"  Debug: {self.debug_dir}")
 
         print()
         print("=" * 70)
         print("DONE")
         print("=" * 70)
 
-
-# ============================================================
-# ENTRY POINT
-# ============================================================
 
 def main():
     print()
