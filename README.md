@@ -143,6 +143,27 @@ Supported platforms include:
 
 # 4. Installation
 
+## Automatic setup and run
+
+Python 3 must be installed. The launcher creates a project-local `.venv`,
+installs only missing Python packages one at a time, and then starts the
+application. Internet access is needed the first time a missing package is
+installed.
+
+Windows:
+
+```powershell
+.\run.bat
+```
+
+Linux and macOS:
+
+```bash
+sh run.sh
+```
+
+The virtual environment is reused on later launches.
+
 ## Linux / macOS
 
 Clone or copy the project to your computer and enter the project directory:
